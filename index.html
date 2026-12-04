@@ -152,7 +152,11 @@ input[type=checkbox]{width:16px;height:16px;cursor:pointer}
     <input type="checkbox" id="sk-avoid-dup" checked style="width:16px;height:16px" onchange="if(skView&&skView.length)skRender()">
     🛡️ Cảnh báo nếu acc đã copy trước đó (tránh đăng trùng khi treo shop)
   </label>
-  <div class="hint" style="margin-top:2px">💡 Khi bật, mỗi lần bạn bấm "Sao Chép Đã Chọn", tool sẽ nhớ lại acc nào đã copy rồi (lưu ngay trên trình duyệt này). Lần sau nếu chọn trùng acc đã copy, tool sẽ cảnh báo trước khi copy. Bấm <a href="#" onclick="clearCopiedStore();return false" style="color:#f87171">xóa lịch sử đã copy</a> nếu muốn reset lại từ đầu.</div>
+  <label style="display:flex;align-items:center;gap:8px;margin:2px 0 2px;color:#fca5a5;font-size:13px;cursor:pointer">
+    <input type="checkbox" id="sk-auto-remove" style="width:16px;height:16px">
+    🗑️ Tự động xóa acc khỏi danh sách ngay sau khi copy (không cần cảnh báo nữa, copy xong là acc biến mất luôn)
+  </label>
+  <div class="hint" style="margin-top:2px">💡 Khi bật, mỗi lần bạn bấm "Sao Chép Đã Chọn", tool sẽ nhớ lại acc nào đã copy rồi (lưu ngay trên trình duyệt này). Lần sau nếu chọn trùng acc đã copy, tool sẽ cảnh báo trước khi copy. Bật thêm công tắc đỏ bên trên nếu muốn acc <strong>biến mất khỏi danh sách ngay sau khi copy</strong> (an toàn tuyệt đối, không lo copy lại acc đã bán) — chỉ mất khỏi danh sách đang xem trong tool, không ảnh hưởng file gốc bạn đã tải lên. Bấm <a href="#" onclick="clearCopiedStore();return false" style="color:#f87171">xóa lịch sử đã copy</a> nếu muốn reset lại từ đầu.</div>
   <div class="stats-grid" id="sk-stats"></div>
   <div style="margin:16px 0 6px;color:#94a3b8;font-size:14px;font-weight:600">Thống kê theo Uy Tín</div>
   <div class="stats-grid" id="sk-trust-stats"></div>
@@ -217,6 +221,10 @@ input[type=checkbox]{width:16px;height:16px;cursor:pointer}
         <label class="flex items-center gap-2 text-[11px] text-teal-300 cursor-pointer">
             <input type="checkbox" id="ts2-avoid-dup" checked class="w-4 h-4" onchange="if(typeof ts2ApplyFilter==='function'&&ts2ParsedAccounts.length)ts2ApplyFilter()">
             🛡️ Cảnh báo nếu acc đã copy trước đó (tránh đăng trùng khi treo shop) — <a href="#" onclick="clearCopiedStore();return false" class="text-rose-400 underline">xóa lịch sử</a>
+        </label>
+        <label class="flex items-center gap-2 text-[11px] text-rose-300 cursor-pointer">
+            <input type="checkbox" id="ts2-auto-remove" class="w-4 h-4">
+            🗑️ Tự động xóa acc khỏi danh sách ngay sau khi copy
         </label>
 
         <div class="space-y-2" id="ts2-cardListContainer">
@@ -438,7 +446,7 @@ function skRankGroup(rankStr){
   return s;
 }
 function skProcess(){
-  skAcc=[]; const statuses=new Set();
+  skAcc=[];
   el('sk-in').value.split('\n').forEach(line=>{
     const raw=line.trim(); if(!raw)return;
     let account='N/A',name='N/A',rank='N/A',heroes=0,skins=0,status='N/A',trust=null,ban='unknown',banDetail='',banDuration='',banFrom='',banTo='',region='',authen='unknown';
@@ -454,7 +462,7 @@ function skProcess(){
     if((m=raw.match(/(?:RANK HIỆN TẠI|RANK|Rank)\s*[:=]\s*([^|]+)/i)))rank=m[1].trim();
     if((m=raw.match(/(?:TƯỚNG|Tướng)\s*[:=]\s*(\d+)/i)))heroes=parseInt(m[1]);
     const sm=raw.match(/(?:SKIN|Skin)\s*[:=]\s*(\d+)/i);
-    if((m=raw.match(/(?:TÌNH TRẠNG|TINH TRANG|STATUS)\s*[:=]\s*([^|]+)/i))){status=m[1].trim();statuses.add(status);}
+    if((m=raw.match(/(?:TÌNH TRẠNG|TINH TRANG|STATUS)\s*[:=]\s*([^|]+)/i)))status=m[1].trim();
     if((m=raw.match(/(?:ĐỘ\s*UY\s*TÍN|UY\s*TÍN|UY\s*TIN|TRUST)\s*[:=]\s*(\d+)/i)))trust=parseInt(m[1],10);
     if((m=raw.match(/(?:REGION|QUỐC\s*GIA|QUOC\s*GIA|COUNTRY)\s*[:=]\s*([^|]+)/i)))region=m[1].trim();
     if((m=raw.match(/(?:^|\|)\s*AUTHEN\s*[:=]\s*([^|]+)/i))){
@@ -483,6 +491,10 @@ function skProcess(){
     const rankGroup=skRankGroup(rank);
     skAcc.push({account,name,rank,rankGroup,heroes,skins,status,trust,ban,banDetail,banDuration,banFrom,banTo,region,authen,tiers,raw,selected:false});
   });
+  skRebuildFiltersAndRefresh();
+}
+function skRebuildFiltersAndRefresh(){
+  const statuses=new Set(skAcc.filter(a=>a.status&&a.status!=='N/A').map(a=>a.status));
   const sel=el('sk-status'),cur=sel.value; sel.innerHTML='<option value="all">-- Tất cả Tình Trạng --</option>';
   [...statuses].sort().forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});
   if(statuses.has(cur))sel.value=cur;
@@ -595,8 +607,16 @@ function skCopy(type){
     return a.account;
   }).join('\n');
   if(avoidDup)markAccountsCopied(sel.map(a=>a.account));
-  copyText(out,`Đã sao chép thành công ${sel.length} tài khoản!`); skCloseCopy();
-  skRender();
+  const autoRemove=el('sk-auto-remove').checked;
+  if(autoRemove){
+    const selSet=new Set(sel);
+    skAcc=skAcc.filter(a=>!selSet.has(a));
+    copyText(out,`Đã sao chép và xóa ${sel.length} tài khoản khỏi danh sách!`); skCloseCopy();
+    skRebuildFiltersAndRefresh();
+  } else {
+    copyText(out,`Đã sao chép thành công ${sel.length} tài khoản!`); skCloseCopy();
+    skRender();
+  }
 }
 function skExport(){
   const picked=skAcc.filter(a=>a.selected);
@@ -836,6 +856,10 @@ function ts2SelectTier(tierKey) {
     ts2ApplyFilter();
 }
 
+function ts2RemoveAccounts(accsToRemove){
+    const removeSet=new Set(accsToRemove);
+    ts2ParsedAccounts=ts2ParsedAccounts.filter(a=>!removeSet.has(a));
+}
 function ts2CopyTierLogs(event, tierKey) {
     event.stopPropagation();
     let matchedAccs = ts2ParsedAccounts;
@@ -847,7 +871,9 @@ function ts2CopyTierLogs(event, tierKey) {
     if (!confirmDuplicateCopy(matchedAccs.map(a => a.credential), avoidDup)) return;
     const logs = matchedAccs.map(a => a.raw).join('\n\n');
     if (avoidDup) markAccountsCopied(matchedAccs.map(a => a.credential));
-    copyText(logs, `Đã copy ${matchedAccs.length} acc nhóm [${tierKey}]!`);
+    const autoRemove = el('ts2-auto-remove').checked;
+    if (autoRemove) ts2RemoveAccounts(matchedAccs);
+    copyText(logs, `Đã copy${autoRemove?' và xóa':''} ${matchedAccs.length} acc nhóm [${tierKey}]!`);
     ts2ApplyFilter();
 }
 
@@ -964,7 +990,12 @@ function ts2CopySingle(encodedText, encodedCredential) {
     const avoidDup = el('ts2-avoid-dup').checked;
     if (credential && !confirmDuplicateCopy([credential], avoidDup)) return;
     if (avoidDup && credential) markAccountsCopied([credential]);
-    copyText(text, 'Đã copy log tài khoản!');
+    const autoRemove = el('ts2-auto-remove').checked;
+    if (autoRemove) {
+        const acc = ts2ParsedAccounts.find(a => a.raw === text);
+        if (acc) ts2RemoveAccounts([acc]);
+    }
+    copyText(text, `Đã copy${autoRemove?' và xóa':''} log tài khoản!`);
     ts2ApplyFilter();
 }
 
@@ -1025,7 +1056,13 @@ function ts2CopyFilteredLogs() {
     const avoidDup = el('ts2-avoid-dup').checked;
     if (credentials.length && !confirmDuplicateCopy(credentials, avoidDup)) return;
     if (avoidDup && credentials.length) markAccountsCopied(credentials);
-    copyText(logsToCopy.join('\n\n'), `Đã copy ${logsToCopy.length} log tài khoản vào bộ nhớ tạm!`);
+    const autoRemove = el('ts2-auto-remove').checked;
+    if (autoRemove) {
+        const rawSet = new Set(logsToCopy);
+        const accsToRemove = ts2ParsedAccounts.filter(a => rawSet.has(a.raw));
+        ts2RemoveAccounts(accsToRemove);
+    }
+    copyText(logsToCopy.join('\n\n'), `Đã copy${autoRemove?' và xóa':''} ${logsToCopy.length} log tài khoản vào bộ nhớ tạm!`);
     ts2ApplyFilter();
 }
 </script>
