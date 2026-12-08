@@ -150,15 +150,21 @@ input[type=checkbox]{width:16px;height:16px;cursor:pointer}
     <button class="b green" onclick="skExport()">📥 Tải File Đang Lọc</button>
     <button class="b red" onclick="skClear()">🗑️ Xóa Tất Cả</button>
   </div>
+  <div class="row" style="margin-top:8px;align-items:center">
+    <input type="number" id="sk-batch-count" min="1" placeholder="Nhập số lượng, vd: 500" style="max-width:220px">
+    <button class="b" style="background:#0e7490;color:#fff" onclick="skSelectFirstN()">🎯 Tích N Acc Đầu (trong danh sách đang lọc)</button>
+    <button class="b" style="background:#475569;color:#fff" onclick="skSelectNone()">🚫 Bỏ Tích Tất Cả</button>
+  </div>
+  <div class="hint" style="margin-top:2px">💡 Cách xuất file theo số lượng tùy ý (vd lọc ra 1000 acc nhưng muốn tách riêng từng file 500/200/300): nhập số lượng → bấm "Tích N Acc Đầu" → bấm "📥 Tải File Đang Lọc" (sẽ chỉ tải đúng N acc vừa tích) hoặc "📋 Sao Chép Đã Chọn". Muốn lấy tiếp lô kế tiếp: bật công tắc "🗑️ Tự động xóa acc khỏi danh sách" bên dưới trước khi tải/copy — lô vừa xuất sẽ tự biến mất khỏi danh sách, nhập số lượng mới rồi tích N Acc Đầu lại là lấy đúng lô tiếp theo, không bị trùng.</div>
   <label style="display:flex;align-items:center;gap:8px;margin:10px 0 2px;color:#5eead4;font-size:13px;cursor:pointer">
     <input type="checkbox" id="sk-avoid-dup" checked style="width:16px;height:16px" onchange="if(skView&&skView.length)skRender()">
     🛡️ Cảnh báo nếu acc đã copy trước đó (tránh đăng trùng khi treo shop)
   </label>
   <label style="display:flex;align-items:center;gap:8px;margin:2px 0 2px;color:#fca5a5;font-size:13px;cursor:pointer">
     <input type="checkbox" id="sk-auto-remove" style="width:16px;height:16px">
-    🗑️ Tự động xóa acc khỏi danh sách ngay sau khi copy (không cần cảnh báo nữa, copy xong là acc biến mất luôn)
+    🗑️ Tự động xóa acc khỏi danh sách ngay sau khi Copy hoặc Tải File (không cần cảnh báo nữa, xong là acc biến mất luôn)
   </label>
-  <div class="hint" style="margin-top:2px">💡 Khi bật, mỗi lần bạn bấm "Sao Chép Đã Chọn", tool sẽ nhớ lại acc nào đã copy rồi (lưu ngay trên trình duyệt này). Lần sau nếu chọn trùng acc đã copy, tool sẽ cảnh báo trước khi copy. Bật thêm công tắc đỏ bên trên nếu muốn acc <strong>biến mất khỏi danh sách ngay sau khi copy</strong> (an toàn tuyệt đối, không lo copy lại acc đã bán) — chỉ mất khỏi danh sách đang xem trong tool, không ảnh hưởng file gốc bạn đã tải lên. Bấm <a href="#" onclick="clearCopiedStore();return false" style="color:#f87171">xóa lịch sử đã copy</a> nếu muốn reset lại từ đầu.</div>
+  <div class="hint" style="margin-top:2px">💡 Khi bật, mỗi lần bạn bấm "Sao Chép Đã Chọn", tool sẽ nhớ lại acc nào đã copy rồi (lưu ngay trên trình duyệt này). Lần sau nếu chọn trùng acc đã copy, tool sẽ cảnh báo trước khi copy. Bật thêm công tắc đỏ bên trên nếu muốn acc <strong>biến mất khỏi danh sách ngay sau khi Copy hoặc Tải File</strong> (an toàn tuyệt đối, không lo copy/tải lại acc đã bán) — áp dụng cho cả nút "Sao Chép Đã Chọn" lẫn "Tải File Đang Lọc" (dù tải theo acc đã tick hay tải nguyên danh sách đang lọc). Chỉ mất khỏi danh sách đang xem trong tool, không ảnh hưởng file gốc bạn đã tải lên. Bấm <a href="#" onclick="clearCopiedStore();return false" style="color:#f87171">xóa lịch sử đã copy</a> nếu muốn reset lại từ đầu.</div>
   <div class="stats-grid" id="sk-stats"></div>
   <div style="margin:16px 0 6px;color:#94a3b8;font-size:14px;font-weight:600">Thống kê theo Uy Tín</div>
   <div class="stats-grid" id="sk-trust-stats"></div>
@@ -632,15 +638,42 @@ function skCopy(type){
     skRender();
   }
 }
+function skSelectFirstN(){
+  const n=parseInt(el('sk-batch-count').value,10);
+  if(!n||n<1)return alert('Vui lòng nhập số lượng hợp lệ (vd: 500)!');
+  if(!skView.length)return alert('Không có acc nào trong danh sách đang lọc để tích!');
+  skAcc.forEach(a=>a.selected=false);
+  const picked=skView.slice(0,n);
+  picked.forEach(a=>a.selected=true);
+  skRender();
+  toast(`Đã tích ${picked.length} acc đầu tiên (trong tổng ${skView.length} acc đang lọc)!`);
+}
+function skSelectNone(){
+  skAcc.forEach(a=>a.selected=false);
+  skRender();
+}
 function skExport(){
   const picked=skAcc.filter(a=>a.selected);
+  const autoRemove=el('sk-auto-remove').checked;
   if(picked.length){
     dl(picked.map(a=>a.raw).join('\n'),`Acc_DaChon_${picked.length}.txt`);
+    if(autoRemove){
+      const selSet=new Set(picked);
+      skAcc=skAcc.filter(a=>!selSet.has(a));
+      skRebuildFiltersAndRefresh();
+      toast(`Đã tải và xóa ${picked.length} acc khỏi danh sách!`);
+    }
     return;
   }
   if(!skView.length)return alert('Không có dữ liệu nào để xuất file! (Hãy tích chọn acc hoặc để bộ lọc hiển thị ít nhất 1 acc)');
   const st=el('sk-status').value,sn=st==='all'?'TatCaTinhTrang':st.replace(/[^a-zA-Z0-9]/g,'_');
   dl(skView.map(a=>a.raw).join('\n'),`Acc_Skin_${skTag}_${sn}.txt`);
+  if(autoRemove){
+    const viewSet=new Set(skView);
+    skAcc=skAcc.filter(a=>!viewSet.has(a));
+    skRebuildFiltersAndRefresh();
+    toast(`Đã tải và xóa ${viewSet.size} acc khỏi danh sách!`);
+  }
 }
 function skDetail(a){
   el('dTitle').textContent='Thông tin tài khoản: '+a.account;
@@ -651,7 +684,7 @@ function skDetail(a){
   el('detailModal').style.display='flex';
 }
 function skClear(){
-  el('sk-in').value='';el('sk-file').value='';el('sk-search').value='';el('sk-status').innerHTML='<option value="all">-- Tất cả Tình Trạng --</option>';el('sk-trust').value='all';el('sk-ban').value='all';el('sk-banduration').innerHTML='<option value="all">-- Tất cả thời hạn Ban (chỉ áp dụng cho Ban: Yes) --</option>';el('sk-region').innerHTML='<option value="all">-- Tất cả Quốc Gia --</option>';el('sk-rank').innerHTML='';el('sk-authen').value='all';el('sk-activity').innerHTML='<option value="all">-- Tất cả Tần Suất --</option>';el('sk-trust-higher').checked=false;el('sk-trust-lower').checked=false;el('sk-fname').textContent='Chưa chọn file nào';el('sk-fname').title='';
+  el('sk-in').value='';el('sk-file').value='';el('sk-search').value='';el('sk-status').innerHTML='<option value="all">-- Tất cả Tình Trạng --</option>';el('sk-trust').value='all';el('sk-ban').value='all';el('sk-banduration').innerHTML='<option value="all">-- Tất cả thời hạn Ban (chỉ áp dụng cho Ban: Yes) --</option>';el('sk-region').innerHTML='<option value="all">-- Tất cả Quốc Gia --</option>';el('sk-rank').innerHTML='';el('sk-authen').value='all';el('sk-activity').innerHTML='<option value="all">-- Tất cả Tần Suất --</option>';el('sk-trust-higher').checked=false;el('sk-trust-lower').checked=false;el('sk-fname').textContent='Chưa chọn file nào';el('sk-fname').title='';el('sk-batch-count').value='';
   skAcc=[];skView=[];el('sk-c-total').textContent='0';SK_RANGES.forEach(t=>el('sk-c-'+t).textContent='0');[...SK_TRUST_BUCKETS.map(b=>b.key),'unknown'].forEach(k=>{const n=el('sk-trust-count-'+k);if(n)n.textContent='0';});
   skRender();
 }
@@ -1086,4 +1119,4 @@ function ts2CopyFilteredLogs() {
 }
 </script>
 </body>
-</html>
+  </html>
