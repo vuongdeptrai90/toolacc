@@ -135,6 +135,11 @@ input[type=checkbox]{width:16px;height:16px;cursor:pointer}
     </select>
     <select id="sk-activity"><option value="all">-- Tất cả Tần Suất --</option></select>
   </div>
+  <div class="ctl" style="margin-top:0;grid-template-columns:1fr 1fr 3fr">
+    <input type="number" id="sk-lv-min" placeholder="LV từ" min="0">
+    <input type="number" id="sk-lv-max" placeholder="LV đến (bỏ trống = không giới hạn)" min="0">
+    <div></div>
+  </div>
   <div class="hint" style="margin-top:-4px;margin-bottom:8px">💡 Ô Rank cho chọn nhiều cùng lúc (giữ Ctrl hoặc Cmd rồi bấm từng rank muốn gộp, ví dụ chọn cả "Cao Thủ" + "Đại Cao Thủ" + "Chiến Tướng" để lọc chung 1 lượt). Bỏ chọn hết (Ctrl+bấm lại) để quay về xem tất cả Rank.</div>
   <label style="display:flex;align-items:center;gap:8px;margin:8px 0 8px;color:#c4b5fd;font-size:13px;cursor:pointer">
     <input type="checkbox" id="sk-trust-higher" style="width:16px;height:16px">
@@ -172,7 +177,7 @@ input[type=checkbox]{width:16px;height:16px;cursor:pointer}
   <div class="hint">💡 Tích chọn ô vuông từng acc hoặc bấm chọn tất cả. Click vào dòng acc để xem chi tiết. Lưu ý: ô tích vẫn được giữ khi bạn chuyển qua tab/vùng khác, nên có thể tích rải rác ở nhiều vùng (100-199, 200-299...) rồi bấm "Tải File Đang Lọc" — file sẽ gộp đúng các acc đã tích đó; nếu không tích acc nào thì mới tải theo đúng vùng đang xem.</div>
   <div class="tbox"><table><thead><tr>
     <th style="width:40px;text-align:center"><input type="checkbox" id="sk-all" onclick="skSelectAll(this)"></th>
-    <th>#</th><th>Tài Khoản / Mật Khẩu</th><th>Tên Ingame</th><th>Rank</th><th>Tướng</th><th>Skin</th><th>Uy Tín</th><th>Ban</th><th>Quốc Gia</th><th>Tần Suất</th><th>Tình Trạng</th>
+    <th>#</th><th>Tài Khoản / Mật Khẩu</th><th>Tên Ingame</th><th>LV</th><th>Rank</th><th>Tướng</th><th>Skin</th><th>Uy Tín</th><th>Ban</th><th>Quốc Gia</th><th>Tần Suất</th><th>Tình Trạng</th>
   </tr></thead><tbody id="sk-body"></tbody></table></div>
 </section>
 <section class="panel" id="p-skin2">
@@ -444,6 +449,8 @@ el('sk-region').addEventListener('change',skFilter);
 el('sk-rank').addEventListener('change',skFilter);
 el('sk-authen').addEventListener('change',skFilter);
 el('sk-activity').addEventListener('change',skFilter);
+el('sk-lv-min').addEventListener('input',skFilter);
+el('sk-lv-max').addEventListener('input',skFilter);
 el('sk-trust').addEventListener('change',skFilter);
 el('sk-trust-higher').addEventListener('change',e=>{if(e.target.checked)el('sk-trust-lower').checked=false;skFilter();});
 el('sk-trust-lower').addEventListener('change',e=>{if(e.target.checked)el('sk-trust-higher').checked=false;skFilter();});
@@ -458,7 +465,7 @@ function skProcess(){
   skAcc=[];
   el('sk-in').value.split('\n').forEach(line=>{
     const raw=line.trim(); if(!raw)return;
-    let account='N/A',name='N/A',rank='N/A',heroes=0,skins=0,status='N/A',trust=null,ban='unknown',banDetail='',banDuration='',banFrom='',banTo='',region='',authen='unknown',activity='';
+    let account='N/A',name='N/A',rank='N/A',heroes=0,skins=0,status='N/A',trust=null,ban='unknown',banDetail='',banDuration='',banFrom='',banTo='',region='',authen='unknown',activity='',lvNum=null;
     if(raw.includes('FINAL =')){
       const p=raw.split('='); if(p.length>1) account=p.slice(1).join('=').split('|')[0].trim();
     } else if(raw.includes('|')){
@@ -475,6 +482,7 @@ function skProcess(){
     if((m=raw.match(/(?:ĐỘ\s*UY\s*TÍN|UY\s*TÍN|UY\s*TIN|TRUST)\s*[:=]\s*(\d+)/i)))trust=parseInt(m[1],10);
     if((m=raw.match(/(?:REGION|QUỐC\s*GIA|QUOC\s*GIA|COUNTRY)\s*[:=]\s*([^|]+)/i)))region=m[1].trim();
     if((m=raw.match(/(?:TẦN\s*SUẤT\s*HOẠT\s*ĐỘNG|TẦN\s*SUẤT\s*ONLINE|TAN\s*SUAT\s*HOAT\s*DONG|TAN\s*SUAT\s*ONLINE)\s*[:=]\s*([^|]+)/i)))activity=m[1].trim();
+    if((m=raw.match(/(?:^|\|)\s*(?:LEVEL|LV)\s*[:=]\s*(\d+)/i)))lvNum=parseInt(m[1],10);
     if((m=raw.match(/(?:^|\|)\s*AUTHEN\s*[:=]\s*([^|]+)/i))){
       const av=m[1].trim();
       authen=/^yes/i.test(av)?'yes':(/^no/i.test(av)?'no':'unknown');
@@ -499,7 +507,7 @@ function skProcess(){
       const tm=raw.match(re); if(tm) tiers[t.toUpperCase()]=parseInt(tm[1],10);
     });
     const rankGroup=skRankGroup(rank);
-    skAcc.push({account,name,rank,rankGroup,heroes,skins,status,trust,ban,banDetail,banDuration,banFrom,banTo,region,authen,activity,tiers,raw,selected:false});
+    skAcc.push({account,name,rank,rankGroup,heroes,skins,status,trust,ban,banDetail,banDuration,banFrom,banTo,region,authen,activity,lvNum,tiers,raw,selected:false});
   });
   skRebuildFiltersAndRefresh();
 }
@@ -548,7 +556,9 @@ function skRebuildFiltersAndRefresh(){
 function skFilter(){
   const kw=el('sk-search').value.toLowerCase().trim(),st=el('sk-status').value,tr=el('sk-trust').value,bn=el('sk-ban').value,bd=el('sk-banduration').value,rg=el('sk-region').value,at=el('sk-authen').value,ac=el('sk-activity').value;
   const rkMulti=[...el('sk-rank').selectedOptions].map(o=>o.value);
-  // Nhóm nền dùng để thống kê Uy Tín: áp dụng tìm kiếm, tình trạng, Ban, thời hạn Ban, Quốc Gia, Rank, Authen và Tần Suất, chưa áp dụng lọc Uy Tín.
+  const lvMinV=el('sk-lv-min').value.trim(),lvMaxV=el('sk-lv-max').value.trim();
+  const lvMin=lvMinV?parseInt(lvMinV,10):null, lvMax=lvMaxV?parseInt(lvMaxV,10):null;
+  // Nhóm nền dùng để thống kê Uy Tín: áp dụng tìm kiếm, tình trạng, Ban, thời hạn Ban, Quốc Gia, Rank, Authen, Tần Suất và LV, chưa áp dụng lọc Uy Tín.
   let dBase=skAcc;
   if(st!=='all')dBase=dBase.filter(a=>a.status.toLowerCase()===st.toLowerCase());
   if(bn!=='all')dBase=dBase.filter(a=>a.ban===bn);
@@ -557,6 +567,8 @@ function skFilter(){
   if(rkMulti.length)dBase=dBase.filter(a=>rkMulti.includes(a.rankGroup));
   if(at!=='all')dBase=dBase.filter(a=>a.authen===at);
   if(ac!=='all')dBase=dBase.filter(a=>a.activity===ac);
+  if(lvMin!==null)dBase=dBase.filter(a=>a.lvNum!==null&&a.lvNum>=lvMin);
+  if(lvMax!==null)dBase=dBase.filter(a=>a.lvNum!==null&&a.lvNum<=lvMax);
   if(kw)dBase=dBase.filter(a=>a.account.toLowerCase().includes(kw)||a.raw.toLowerCase().includes(kw));
   const trustBuckets=[...SK_TRUST_BUCKETS.map(b=>b.key),'unknown'];
   trustBuckets.forEach(key=>{
@@ -596,7 +608,7 @@ function skBanBadge(a){
 }
 function skRender(){
   const tb=el('sk-body');tb.innerHTML='';
-  if(!skView.length){tb.innerHTML='<tr style="cursor:default"><td colspan="12" style="text-align:center;color:#64748b">Chưa có dữ liệu / không có acc phù hợp. Hãy tải file hoặc dán danh sách và bấm "Phân Tích".</td></tr>';el('sk-all').checked=false;return;}
+  if(!skView.length){tb.innerHTML='<tr style="cursor:default"><td colspan="13" style="text-align:center;color:#64748b">Chưa có dữ liệu / không có acc phù hợp. Hãy tải file hoặc dán danh sách và bấm "Phân Tích".</td></tr>';el('sk-all').checked=false;return;}
   // Chỉ đọc localStorage DUY NHẤT 1 LẦN cho cả bảng (không đọc lại cho từng dòng) để tránh lag/đơ khi danh sách dài.
   const avoidDupOn=el('sk-avoid-dup').checked;
   const copiedStoreSnapshot=avoidDupOn?getCopiedStore():null;
@@ -604,7 +616,7 @@ function skRender(){
     const tr=document.createElement('tr');tr.onclick=e=>{if(e.target.type!=='checkbox')skDetail(a);};
     const copiedInfo=copiedStoreSnapshot?copiedStoreSnapshot[normAccKey(a.account)]:null;
     const copiedTag=copiedInfo?` <span class="badge" style="background:#78350f;color:#fcd34d" title="Đã copy ${copiedInfo.count} lần, gần nhất: ${esc(copiedInfo.lastCopied)}">🟡 Đã copy</span>`:'';
-    tr.innerHTML=`<td style="text-align:center"><input type="checkbox" ${a.selected?'checked':''}></td><td>${i+1}</td><td><strong>${esc(a.account)}</strong>${copiedTag}</td><td>${esc(a.name)}</td><td>${esc(a.rank)}</td><td>${a.heroes>0?a.heroes:'-'}</td><td><span class="badge" style="background:#065f46;color:#34d399">${a.skins} skin</span></td><td><span class="badge" style="background:#4c1d95;color:#ddd6fe">${a.trust===null?'—':a.trust}</span></td><td>${skBanBadge(a)}</td><td>${a.region?esc(a.region):'—'}</td><td>${a.activity?esc(a.activity):'—'}</td><td>${skBadge(a.status)}</td>`;
+    tr.innerHTML=`<td style="text-align:center"><input type="checkbox" ${a.selected?'checked':''}></td><td>${i+1}</td><td><strong>${esc(a.account)}</strong>${copiedTag}</td><td>${esc(a.name)}</td><td>${a.lvNum!==null?a.lvNum:'—'}</td><td>${esc(a.rank)}</td><td>${a.heroes>0?a.heroes:'-'}</td><td><span class="badge" style="background:#065f46;color:#34d399">${a.skins} skin</span></td><td><span class="badge" style="background:#4c1d95;color:#ddd6fe">${a.trust===null?'—':a.trust}</span></td><td>${skBanBadge(a)}</td><td>${a.region?esc(a.region):'—'}</td><td>${a.activity?esc(a.activity):'—'}</td><td>${skBadge(a.status)}</td>`;
     tr.querySelector('input').onchange=e=>{a.selected=e.target.checked;skSyncAll();};tb.appendChild(tr);
   });skSyncAll();
 }
@@ -622,7 +634,7 @@ function skCopy(type){
     if(type==='shop'){
       const tierText=Object.entries(a.tiers||{}).map(([k,v])=>`${k}: ${v}`).join(' | ');
       const banText=a.ban==='yes'?`Ban: Yes (${a.banDuration||'Có thời hạn'})`:(a.ban==='no'?'Ban: No':'Ban: Không rõ');
-      return `Tài khoản: ${a.account} | Tên: ${a.name} | Rank: ${a.rank} | Tướng: ${a.heroes} | Tổng Skin: ${a.skins} | ${tierText ? tierText+' | ' : ''}Uy Tín: ${a.trust===null?'Không rõ':a.trust} | ${banText}${a.region?` | Quốc Gia: ${a.region}`:''} | Tình Trạng: ${a.status}`;
+      return `Tài khoản: ${a.account} | Tên: ${a.name}${a.lvNum!==null?` | LV: ${a.lvNum}`:''} | Rank: ${a.rank} | Tướng: ${a.heroes} | Tổng Skin: ${a.skins} | ${tierText ? tierText+' | ' : ''}Uy Tín: ${a.trust===null?'Không rõ':a.trust} | ${banText}${a.region?` | Quốc Gia: ${a.region}`:''} | Tình Trạng: ${a.status}`;
     }
     return a.account;
   }).join('\n');
@@ -680,11 +692,11 @@ function skDetail(a){
   const banInfo = a.ban==='yes'
     ? `<div class="info"><strong>Ban:</strong> 🚫 Yes — ${esc(a.banDuration||'')}${a.banFrom&&a.banTo?` (Từ ${esc(a.banFrom)} đến ${esc(a.banTo)})`:''}</div>`
     : `<div class="info"><strong>Ban:</strong> ${a.ban==='no'?'✓ No':'Không rõ'}</div>`;
-  el('dBody').innerHTML=`<div class="info"><strong>Tài Khoản / Mật Khẩu:</strong> ${esc(a.account)}</div><div class="info"><strong>Tên Ingame:</strong> ${esc(a.name)}</div><div class="info"><strong>Rank:</strong> ${esc(a.rank)}</div><div class="info"><strong>Số Tướng:</strong> ${a.heroes}</div><div class="info"><strong>Số Skin:</strong> ${a.skins}</div><div class="info"><strong>Uy Tín:</strong> ${a.trust===null?'Không có dữ liệu':a.trust}</div>${banInfo}<div class="info"><strong>Authen:</strong> ${a.authen==='yes'?'✓ Yes':(a.authen==='no'?'✗ No':'Không rõ')}</div><div class="info"><strong>Quốc Gia:</strong> ${a.region?esc(a.region):'Không rõ'}</div><div class="info"><strong>Tần Suất Hoạt Động:</strong> ${a.activity?esc(a.activity):'Không rõ'}</div><div class="info"><strong>Tình Trạng:</strong> ${esc(a.status)}</div><div style="margin-top:15px;font-weight:bold;color:#38bdf8;text-align:left">Dòng dữ liệu gốc (Raw Log):</div><div class="raw">${esc(a.raw)}</div>`;
+  el('dBody').innerHTML=`<div class="info"><strong>Tài Khoản / Mật Khẩu:</strong> ${esc(a.account)}</div><div class="info"><strong>Tên Ingame:</strong> ${esc(a.name)}</div><div class="info"><strong>LV:</strong> ${a.lvNum!==null?a.lvNum:'Không rõ'}</div><div class="info"><strong>Rank:</strong> ${esc(a.rank)}</div><div class="info"><strong>Số Tướng:</strong> ${a.heroes}</div><div class="info"><strong>Số Skin:</strong> ${a.skins}</div><div class="info"><strong>Uy Tín:</strong> ${a.trust===null?'Không có dữ liệu':a.trust}</div>${banInfo}<div class="info"><strong>Authen:</strong> ${a.authen==='yes'?'✓ Yes':(a.authen==='no'?'✗ No':'Không rõ')}</div><div class="info"><strong>Quốc Gia:</strong> ${a.region?esc(a.region):'Không rõ'}</div><div class="info"><strong>Tần Suất Hoạt Động:</strong> ${a.activity?esc(a.activity):'Không rõ'}</div><div class="info"><strong>Tình Trạng:</strong> ${esc(a.status)}</div><div style="margin-top:15px;font-weight:bold;color:#38bdf8;text-align:left">Dòng dữ liệu gốc (Raw Log):</div><div class="raw">${esc(a.raw)}</div>`;
   el('detailModal').style.display='flex';
 }
 function skClear(){
-  el('sk-in').value='';el('sk-file').value='';el('sk-search').value='';el('sk-status').innerHTML='<option value="all">-- Tất cả Tình Trạng --</option>';el('sk-trust').value='all';el('sk-ban').value='all';el('sk-banduration').innerHTML='<option value="all">-- Tất cả thời hạn Ban (chỉ áp dụng cho Ban: Yes) --</option>';el('sk-region').innerHTML='<option value="all">-- Tất cả Quốc Gia --</option>';el('sk-rank').innerHTML='';el('sk-authen').value='all';el('sk-activity').innerHTML='<option value="all">-- Tất cả Tần Suất --</option>';el('sk-trust-higher').checked=false;el('sk-trust-lower').checked=false;el('sk-fname').textContent='Chưa chọn file nào';el('sk-fname').title='';el('sk-batch-count').value='';
+  el('sk-in').value='';el('sk-file').value='';el('sk-search').value='';el('sk-status').innerHTML='<option value="all">-- Tất cả Tình Trạng --</option>';el('sk-trust').value='all';el('sk-ban').value='all';el('sk-banduration').innerHTML='<option value="all">-- Tất cả thời hạn Ban (chỉ áp dụng cho Ban: Yes) --</option>';el('sk-region').innerHTML='<option value="all">-- Tất cả Quốc Gia --</option>';el('sk-rank').innerHTML='';el('sk-authen').value='all';el('sk-activity').innerHTML='<option value="all">-- Tất cả Tần Suất --</option>';el('sk-trust-higher').checked=false;el('sk-trust-lower').checked=false;el('sk-fname').textContent='Chưa chọn file nào';el('sk-fname').title='';el('sk-batch-count').value='';el('sk-lv-min').value='';el('sk-lv-max').value='';
   skAcc=[];skView=[];el('sk-c-total').textContent='0';SK_RANGES.forEach(t=>el('sk-c-'+t).textContent='0');[...SK_TRUST_BUCKETS.map(b=>b.key),'unknown'].forEach(k=>{const n=el('sk-trust-count-'+k);if(n)n.textContent='0';});
   skRender();
 }
